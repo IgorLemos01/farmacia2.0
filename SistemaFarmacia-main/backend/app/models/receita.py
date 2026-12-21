@@ -22,7 +22,7 @@ class Receita(db.Model):
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     cliente_id = db.Column(db.Integer, db.ForeignKey("clientes.id"), nullable=False, index=True)
-    data_venda = db.Column(db.Date, nullable=False, default=datetime.date.today)
+    data_venda = db.Column(db.Date, nullable=False, default=datetime.date.today, index=True)
     medico_prescritor = db.Column(db.String(200), nullable=True)
     observacoes = db.Column(db.Text, nullable=True)
     farmaceutico_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=True)

@@ -7,7 +7,10 @@ from app.extensions import db
 from app.modulos import MODULOS, PERFIS, normalizar_modulos
 from app.models.usuario import Usuario
 
-SENHA_MINIMA = 6
+SENHA_MINIMA = 8
+SENHA_MAXIMA_BYTES = 72  # limite do bcrypt: o que passa disso seria ignorado em silêncio
+SENHA_MAXIMA_LOGIN = 1024  # no login, só impede mandar textos gigantes para o bcrypt
+_HASH_FALSO = None
 _EMAIL_VALIDO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -22,7 +25,17 @@ def gerar_hash(senha: str) -> str:
 def validar_senha(senha) -> str:
     if not isinstance(senha, str) or len(senha) < SENHA_MINIMA:
         raise ValueError(f"Senha deve ter pelo menos {SENHA_MINIMA} caracteres.")
+    if len(senha.encode("utf-8")) > SENHA_MAXIMA_BYTES:
+        raise ValueError(f"Senha deve ter no máximo {SENHA_MAXIMA_BYTES} caracteres.")
     return senha
+
+
+def _hash_falso() -> bytes:
+    """Hash de mentira, para gastar o mesmo tempo quando o e-mail não existe (evita descobrir e-mails pelo tempo da resposta)."""
+    global _HASH_FALSO
+    if _HASH_FALSO is None:
+        _HASH_FALSO = bcrypt.hashpw(b"senha-que-ninguem-usa", bcrypt.gensalt())
+    return _HASH_FALSO
 
 
 def validar_dados_profissionais(dados: dict, atual=None) -> dict:
@@ -125,16 +138,19 @@ class AuthService:
             ValueError: se e-mail não encontrado, senha incorreta ou usuário inativo.
         """
         usuario = Usuario.query.filter_by(email=(email or "").strip().lower()).first()
+        senha = senha if isinstance(senha, str) and len(senha) <= SENHA_MAXIMA_LOGIN else ""
 
         if not usuario:
+            bcrypt.checkpw(senha.encode("utf-8")[:SENHA_MAXIMA_BYTES], _hash_falso())  # mesmo tempo de um e-mail que existe
             raise ValueError("E-mail ou senha incorretos.")
 
-        if not usuario.ativo:
-            raise ValueError("Usuário desativado. Entre em contato com o administrador.")
-
-        senha_valida = bcrypt.checkpw(senha.encode("utf-8"), usuario.senha_hash.encode("utf-8"))
+        senha_valida = bool(senha) and bcrypt.checkpw(senha.encode("utf-8")[:SENHA_MAXIMA_BYTES], usuario.senha_hash.encode("utf-8"))
         if not senha_valida:
             raise ValueError("E-mail ou senha incorretos.")
+
+        # A situação da conta só é revelada a quem acertou a senha
+        if not usuario.ativo:
+            raise ValueError("Usuário desativado. Entre em contato com o administrador.")
 
         # O token carrega o id do usuário como identidade
         token = create_access_token(

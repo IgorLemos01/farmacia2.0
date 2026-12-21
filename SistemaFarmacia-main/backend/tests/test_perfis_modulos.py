@@ -54,7 +54,7 @@ def test_perfil_desconhecido_e_recusado_e_nada_e_gravado(client, auth, admin_tok
     ({"email": "sem-arroba"}, "E-mail inválido"),
     ({"email": "a@b"}, "E-mail inválido"),
     ({"nome": "ab"}, "pelo menos 3"),
-    ({"senha": "123"}, "pelo menos 6"),
+    ({"senha": "123"}, "pelo menos 8"),
 ])
 def test_validacoes_do_cadastro(client, admin_token, corpo, trecho):
     base = {"nome": "Ana Silva", "email": "ana@farmacia.com", "senha": "senha123", "perfil": "funcionario", "modulos": ["clientes"]}

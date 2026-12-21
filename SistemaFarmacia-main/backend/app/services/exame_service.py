@@ -1,5 +1,7 @@
 import datetime
 
+from sqlalchemy.orm import joinedload
+
 from app.extensions import db
 from app.models.catalogo_exame import CatalogoExame
 from app.models.cliente import Cliente
@@ -71,7 +73,7 @@ class ExameService:
 
     @staticmethod
     def listar(cliente_id: int = None, limite: int = 50, pagina: int = 1):
-        query = Exame.query
+        query = Exame.query.options(joinedload(Exame.cliente))
         if cliente_id:
             query = query.filter_by(cliente_id=cliente_id)
 

@@ -86,7 +86,7 @@ describe('Configurações — modo demonstração', () => {
     preencher('usr_email', 'novo@demo.com');
     preencher('usr_senha', '123');
     enviar('formUsuario');
-    expect(erro().textContent).toContain('pelo menos 6');
+    expect(erro().textContent).toContain('pelo menos 8');
     expect(ler('usuarios') === null || !ler('usuarios').some(u => u.email === 'novo@demo.com')).toBe(true);
   });
 

@@ -53,7 +53,7 @@ def test_senha_pela_variavel_de_ambiente(runner, client):
 @pytest.mark.parametrize("args,trecho", [
     (["--nome", "Leandro Couto", "--email", "sem-arroba", "--senha", "segredo123"], "E-mail inválido"),
     (["--nome", "Le", "--email", "l@farmacia.com", "--senha", "segredo123"], "pelo menos 3"),
-    (["--nome", "Leandro Couto", "--email", "l@farmacia.com", "--senha", "123"], "pelo menos 6"),
+    (["--nome", "Leandro Couto", "--email", "l@farmacia.com", "--senha", "123"], "pelo menos 8"),
 ])
 def test_dados_invalidos(runner, app, args, trecho):
     r = _rodar(runner, "criar-admin", *args)

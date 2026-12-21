@@ -22,7 +22,7 @@ class Manipulacao(db.Model):
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     cliente_id = db.Column(db.Integer, db.ForeignKey("clientes.id"), nullable=False, index=True)
-    data = db.Column(db.Date, nullable=False, default=datetime.date.today)
+    data = db.Column(db.Date, nullable=False, default=datetime.date.today, index=True)
     formula = db.Column(db.Text, nullable=False)
     prazo_entrega = db.Column(db.Date, nullable=True)
     valor = db.Column(db.Numeric(10, 2), nullable=True)

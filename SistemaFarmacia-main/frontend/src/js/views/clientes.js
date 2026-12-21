@@ -74,7 +74,7 @@ export async function renderClientes(container, searchTerm = '') {
                       </td>
                       <td style="text-align: right;">
                         <div class="row-actions">
-                          <button class="btn btn-secondary btn-sm" onclick="window.abrirDossie(${Number(c.id)})" style="border-radius: var(--radius-pill); font-weight: 600; white-space: nowrap;">
+                          <button class="btn btn-secondary btn-sm" data-acao="dossie" data-id="${Number(c.id)}" style="border-radius: var(--radius-pill); font-weight: 600; white-space: nowrap;">
                             Dossiê 360°
                           </button>
                           ${botoesAcoes(c.id)}
@@ -104,6 +104,7 @@ export async function renderClientes(container, searchTerm = '') {
 
   const porId = id => clientes.find(c => String(c.id) === String(id));
   ligarAcoes(container, {
+    dossie: id => window.abrirDossie(Number(id)),
     editar: async id => {
       const cliente = porId(id);
       if (await abrirFormularioCliente({ modo: 'editar', cliente })) await recarregar();
@@ -142,7 +143,7 @@ export async function renderClientes(container, searchTerm = '') {
             <span style="font-size: 0.78rem; color: var(--text-muted); font-family: monospace;">CPF: ${esc(c.cpf || '—')} • RG: ${esc(c.rg || '—')}</span>
           </div>
         </div>
-        <button class="modal-close" onclick="document.getElementById('drawerDossie').classList.remove('active')">&times;</button>
+        <button class="modal-close" id="btnFecharDossie" type="button" aria-label="Fechar">&times;</button>
       </div>
 
       ${
@@ -224,6 +225,7 @@ export async function renderClientes(container, searchTerm = '') {
         }
       </div>
     `;
+    document.getElementById('btnFecharDossie').onclick = () => drawer.classList.remove('active');
   };
 
   // Fecha drawer ao clicar fora

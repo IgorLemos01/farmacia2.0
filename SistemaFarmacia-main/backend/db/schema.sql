@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS clientes (
 
     PRIMARY KEY (id),
     UNIQUE KEY uq_clientes_cpf (cpf),
-    INDEX idx_clientes_nome (nome)
+    INDEX idx_clientes_nome (nome),
+    INDEX idx_clientes_telefone (telefone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -100,6 +101,7 @@ CREATE TABLE IF NOT EXISTS manipulacoes (
 
     PRIMARY KEY (id),
     INDEX idx_manipulacoes_cliente (cliente_id),
+    INDEX idx_manipulacoes_data (data),
     CONSTRAINT fk_manipulacoes_cliente
         FOREIGN KEY (cliente_id) REFERENCES clientes (id)
         ON UPDATE CASCADE ON DELETE RESTRICT
@@ -230,6 +232,7 @@ CREATE TABLE IF NOT EXISTS receitas (
 
     PRIMARY KEY (id),
     INDEX idx_receitas_cliente (cliente_id),
+    INDEX idx_receitas_data (data_venda),
     CONSTRAINT fk_receitas_farmaceutico FOREIGN KEY (farmaceutico_id) REFERENCES usuarios (id),
     CONSTRAINT fk_receitas_farmaceutico_cadastro FOREIGN KEY (farmaceutico_cadastro_id) REFERENCES farmaceuticos (id),
     CONSTRAINT fk_receitas_cliente

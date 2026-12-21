@@ -140,7 +140,7 @@ usuários em **Configurações → Usuários**, escolhendo o **perfil** e os **m
   Receitas também **consulta, cadastra (cadastro rápido) e completa** clientes, para atender no balcão; excluir e
   abrir o dossiê exigem o módulo Clientes. O relatório de uma categoria vale para quem tem aquele módulo ou o Dashboard.
 - Permissões são lidas do banco a cada chamada: mudar módulos ou desativar vale **na hora**, sem novo login.
-- Senha: mínimo de 6 caracteres. Recomendado como próximo passo: limite de tentativas de login e mínimo de 8.
+- Senha: de 8 a 72 caracteres (limite do bcrypt). Contas antigas com senha menor continuam entrando; a regra vale ao criar ou trocar.
 
 **Gestão de usuários** (somente admin):
 - Usuários não são excluídos: desative o acesso (o token passa a responder 401).
@@ -187,7 +187,13 @@ Você verá a interface do Swagger com todos os endpoints disponíveis para test
 **Farmacêutico responsável (nada fixo no código)**: em Configurações → Usuários o admin marca "É farmacêutico" e
 informa cargo e CRF (obrigatório para farmacêutico). Na receita: se o usuário logado é farmacêutico, ele assina; se
 não, o único farmacêutico cadastrado é usado; com vários, o atendente escolhe o do turno (obrigatório). Sem nenhum
-farmacêutico cadastrado, a ficha sai com o campo em branco (assinatura à mão). Nome, cargo e CRF são **copiados** para
+farmacêutico cadastrado, a ficha sai com o campo em branco (assinatura à mão).
+**O farmacêutico é opcional**: a lista da receita tem "Sem farmacêutico (assinatura à mão)" e o botão **+ Novo farmacêutico**
+cadastra na hora (nome e CRF obrigatórios, cargo opcional) quem assina mas não usa o sistema; qualquer usuário com o módulo
+Receitas pode fazer isso (`POST /api/usuarios/farmaceuticos`, tabela `farmaceuticos`; `GET` da mesma rota junta usuários
+farmacêuticos e cadastrados, cada um com uma `chave`: "3" = usuário, "c3" = cadastrado). Na API, `farmaceutico_id` ou
+`farmaceutico_cadastro_id` escolhe; enviar `null` nos dois deixa em branco; omitir mantém o automático (cadastro) ou o atual
+(edição). Nome, cargo e CRF são **copiados** para
 a receita (`receitas.farmaceutico_*`): mudar o usuário depois não altera receitas emitidas. Relatórios exportados
 trazem "Emitido por" com nome, cargo e CRF do usuário logado.
 
@@ -294,6 +300,33 @@ cria as tabelas novas); quem usa o SQL manual roda só os blocos 4.2 (MySQL) / 6
   desconto, TOTAL, observações, condições, assinatura (emitente e "de acordo do cliente") e rodapé "Página x de y".
   Botões na lista: baixar PDF e imprimir; no formulário: "Salvar e gerar PDF". Os orçamentos rápidos dos formulários
   de Exames e Manipulação (sem salvar) continuam como eram.
+
+## Segurança e desempenho (varredura de dezembro/2026)
+
+- **Login com limite de tentativas** (`app/seguranca.py`): 5 erros seguidos do mesmo e-mail a partir do mesmo IP bloqueiam por
+  15 minutos (resposta 429 com `Retry-After`); 30 erros do mesmo IP também bloqueiam. A contagem fica na memória de cada processo
+  (com vários workers do gunicorn o limite vira "5 × workers"). Atrás de proxy reverso, defina `TRUST_PROXY=1` no `.env`,
+  senão todos os visitantes parecem ter o IP do proxy. O tempo de resposta não revela se o e-mail existe, e "usuário desativado"
+  só aparece para quem acertou a senha.
+- **Cabeçalhos da API**: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS quando a conexão é HTTPS e
+  `Cache-Control: no-store` em toda resposta JSON (dados de clientes não ficam em cache). Respostas JSON acima de 1 KB vão em
+  gzip para quem aceita.
+- **Documentação (`/api/docs` e `swagger.json`)** só em desenvolvimento; em produção (`FLASK_ENV=production`) some, a não ser
+  que `API_DOCS=1`. `run.py` não ativa mais o depurador interativo (ele executa código) e escuta só em 127.0.0.1; em produção
+  use um servidor WSGI (gunicorn/waitress) apontando para `run:app`.
+- **Frontend sem script inline**: o `.htaccess` agora tem `script-src 'self'` (sem `'unsafe-inline'`), então código injetado numa
+  página não executa. Por isso não use `onclick="..."` no HTML: use `addEventListener` ou `data-acao` + `ligarAcoes`
+  (`tests/seguranca.test.js` barra o contrário). Também entraram `Cross-Origin-Opener-Policy` e cache de 30 dias para fontes e
+  imagens fixas.
+- **Banco**: conexões paradas são testadas e recicladas (`pool_pre_ping`, `pool_recycle`: evita "server has gone away" no
+  MySQL depois de um tempo sem uso). Listagens de manipulações, exames, receitas e orçamentos carregam o cliente junto
+  (antes era uma consulta por linha) e têm teto de 200 itens por página. Novos índices: `clientes.telefone`,
+  `manipulacoes.data`, `receitas.data_venda`. **Banco que já existia**: rode `backend/db/migracoes/2026-12-indices_*.sql`
+  e `2026-12-farmaceutico-avulso_*.sql` (faça backup antes).
+- **Carregamento**: cada tela do sistema é carregada só quando aberta (`import()` em `app.js`); o código inicial caiu de
+  170 kB para 11 kB.
+- Não coberto aqui (próximos passos, se quiser): o token de login fica no `localStorage` (padrão em sistemas só de API; o CSP
+  estrito reduz o risco de roubo por XSS) e o bloqueio de login em memória some se a API reiniciar.
 
 ## Relatórios (Dashboard)
 

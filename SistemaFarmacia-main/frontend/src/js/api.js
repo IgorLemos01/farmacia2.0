@@ -1111,7 +1111,7 @@ export const api = {
       return (await request('/auth/cadastro', { method: 'POST', body: { nome, email, senha, perfil, modulos, ...profissionais } })).usuario;
     }
     const dados = { ...validarUsuarioDemo({ nome, email, perfil, modulos }), ...validarProfissionais(profissionais) };
-    if ((senha || '').length < 6) throw new ApiError('Senha deve ter pelo menos 6 caracteres.', 400);
+    if ((senha || '').length < 8) throw new ApiError('Senha deve ter pelo menos 8 caracteres.', 400);
     if (demo.ler('usuarios').some(u => u.email === dados.email)) throw new ApiError('E-mail já cadastrado.', 409);
     // No modo demonstração a senha não é guardada: não existe login com senha.
     return demo.inserir('usuarios', { ...dados, ativo: true });

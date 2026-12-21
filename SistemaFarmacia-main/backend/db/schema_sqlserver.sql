@@ -75,6 +75,7 @@ BEGIN
     );
 
     CREATE NONCLUSTERED INDEX idx_clientes_nome ON clientes(nome);
+    CREATE NONCLUSTERED INDEX idx_clientes_telefone ON clientes(telefone);
     CREATE UNIQUE NONCLUSTERED INDEX uq_clientes_cpf ON clientes(cpf) WHERE cpf IS NOT NULL;
 END
 GO
@@ -101,6 +102,7 @@ BEGIN
     );
 
     CREATE NONCLUSTERED INDEX idx_manipulacoes_cliente ON manipulacoes(cliente_id);
+    CREATE NONCLUSTERED INDEX idx_manipulacoes_data ON manipulacoes(data);
 END
 GO
 
@@ -197,6 +199,7 @@ BEGIN
     );
 
     CREATE NONCLUSTERED INDEX idx_receitas_cliente ON receitas(cliente_id);
+    CREATE NONCLUSTERED INDEX idx_receitas_data ON receitas(data_venda);
 END
 GO
 

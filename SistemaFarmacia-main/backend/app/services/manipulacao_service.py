@@ -1,4 +1,6 @@
 import datetime
+from sqlalchemy.orm import joinedload
+
 from app.extensions import db
 from app.models.manipulacao import Manipulacao
 from app.models.cliente import Cliente
@@ -23,12 +25,12 @@ class ManipulacaoService:
 
     @staticmethod
     def listar(cliente_id: int = None, limite: int = 50, pagina: int = 1):
-        query = Manipulacao.query
+        query = Manipulacao.query.options(joinedload(Manipulacao.cliente))
         if cliente_id:
             query = query.filter_by(cliente_id=cliente_id)
 
         query = query.order_by(Manipulacao.data.desc(), Manipulacao.id.desc())
-        paginacao = query.paginate(page=pagina, per_page=limite, error_out=False)
+        paginacao = query.paginate(page=pagina, per_page=max(1, min(limite or 50, 200)), error_out=False)
 
         return {
             "total": paginacao.total,

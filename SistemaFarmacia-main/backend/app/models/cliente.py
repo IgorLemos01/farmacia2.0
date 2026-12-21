@@ -35,7 +35,7 @@ class Cliente(db.Model):
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     nome = db.Column(db.String(150), nullable=False, index=True)
-    telefone = db.Column(db.String(20), nullable=False)
+    telefone = db.Column(db.String(20), nullable=False, index=True)
     cpf = db.Column(db.String(14), nullable=True, index=True)
     rg = db.Column(db.String(20), nullable=True)
     data_nascimento = db.Column(db.Date, nullable=True)

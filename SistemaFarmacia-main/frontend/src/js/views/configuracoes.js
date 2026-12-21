@@ -247,7 +247,7 @@ async function renderUsuarios(container) {
     campo('usr_email').disabled = !!usuario;
     campo('textoSenhaUsuario').textContent = usuario ? 'Nova senha (opcional)' : 'Senha';
     campo('obrigSenhaUsuario').style.display = usuario ? 'none' : '';
-    campo('usr_senha').placeholder = usuario ? 'Deixe em branco para manter a atual' : 'Mínimo de 6 caracteres';
+    campo('usr_senha').placeholder = usuario ? 'Deixe em branco para manter a atual' : 'Mínimo de 8 caracteres';
     campo('grupoAtivoUsuario').style.display = usuario ? '' : 'none';
     campo('usr_perfil').disabled = proprio;
     campo('usr_ativo').disabled = proprio;
@@ -296,8 +296,8 @@ async function renderUsuarios(container) {
     // Avisos na própria janela, antes de enviar
     if (nome.length < 3) return mostrarErro('Informe o nome (pelo menos 3 letras).');
     if (!editando && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return mostrarErro('Informe um e-mail válido.');
-    if (!editando && senha.length < 6) return mostrarErro('A senha precisa ter pelo menos 6 caracteres.');
-    if (editando && senha && senha.length < 6) return mostrarErro('A nova senha precisa ter pelo menos 6 caracteres.');
+    if (!editando && senha.length < 8) return mostrarErro('A senha precisa ter pelo menos 8 caracteres.');
+    if (editando && senha && senha.length < 8) return mostrarErro('A nova senha precisa ter pelo menos 8 caracteres.');
     if (perfil === 'funcionario' && !modulos.length) return mostrarErro('Marque ao menos um módulo para o funcionário.');
     if (profissionais.farmaceutico && !profissionais.registro_profissional) return mostrarErro('Informe o registro profissional (CRF) do farmacêutico.');
 

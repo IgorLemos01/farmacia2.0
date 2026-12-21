@@ -38,6 +38,9 @@ class Config:
         )
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Conexões do banco que ficaram paradas (MySQL fecha as ociosas) são testadas antes do uso e
+    # recicladas: sem isso, a primeira chamada depois de um tempo parado dá erro "server has gone away".
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
 
     # --- JWT ---
     # Sem valor padrão: um segredo conhecido permitiria forjar tokens.
@@ -62,3 +65,8 @@ class Config:
 
     # --- Ambiente ---
     DEBUG = os.getenv("FLASK_ENV", "development") == "development"
+    # Atrás de um proxy reverso (nginx/Caddy da VPS), o IP real vem em X-Forwarded-For; ligue só nesse caso,
+    # senão qualquer um poderia forjar o IP para escapar do limite de tentativas de login.
+    TRUST_PROXY = os.getenv("TRUST_PROXY", "").lower() in ("1", "true", "yes")
+    # Página de documentação (Swagger): ligada em desenvolvimento, desligada em produção (API_DOCS=1 força ligar).
+    API_DOCS = os.getenv("API_DOCS", "1" if DEBUG else "0").lower() in ("1", "true", "yes")

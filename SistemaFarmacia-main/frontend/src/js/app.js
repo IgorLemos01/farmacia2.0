@@ -7,49 +7,43 @@ import { api, sessao, MODO_DEMO } from './api.js';
 import { escapeHtml, iniciais } from './utils.js';
 import { aplicarPermissoesNaTela } from './menu.js';
 import { PERFIS, podeAcessar, primeiraRotaPermitida } from './permissoes.js';
-import { renderDashboard } from './views/dashboard.js';
-import { renderClientes } from './views/clientes.js';
-import { renderManipulacoes } from './views/manipulacoes.js';
-import { renderExames } from './views/exames.js';
-import { renderReceitas } from './views/receitas.js';
-import { renderOrcamentos } from './views/orcamentos.js';
-import { renderConfiguracoes } from './views/configuracoes.js';
 
+// Cada tela é carregada só quando aberta (divisão de código): o primeiro carregamento do sistema baixa bem menos JavaScript.
 const ROUTE_CONFIG = {
   dashboard: {
     title: 'Dashboard',
     subtitle: 'Visão geral e relatórios por serviço.',
-    render: renderDashboard,
+    render: (area, busca) => import('./views/dashboard.js').then(m => m.renderDashboard(area, busca)),
   },
   clientes: {
     title: 'Clientes & Pacientes',
     subtitle: 'Gestão completa com prontuário e histórico 360° unificado.',
-    render: renderClientes,
+    render: (area, busca) => import('./views/clientes.js').then(m => m.renderClientes(area, busca)),
   },
   manipulacoes: {
     title: 'Laboratório de Manipulação',
     subtitle: 'Controle de fórmulas, dosagens e prazos de entrega.',
-    render: renderManipulacoes,
+    render: (area, busca) => import('./views/manipulacoes.js').then(m => m.renderManipulacoes(area, busca)),
   },
   exames: {
     title: 'Exames & Procedimentos',
     subtitle: 'Acompanhamento clínico e exames rápidos realizados.',
-    render: renderExames,
+    render: (area, busca) => import('./views/exames.js').then(m => m.renderExames(area, busca)),
   },
   receitas: {
     title: 'Receituário Médico',
     subtitle: 'Registro de medicamentos prescritos e médicos responsáveis.',
-    render: renderReceitas,
+    render: (area, busca) => import('./views/receitas.js').then(m => m.renderReceitas(area, busca)),
   },
   orcamentos: {
     title: 'Orçamentos',
     subtitle: 'Orçamentos dos clientes, com PDF pronto para enviar ou imprimir.',
-    render: renderOrcamentos,
+    render: (area, busca) => import('./views/orcamentos.js').then(m => m.renderOrcamentos(area, busca)),
   },
   configuracoes: {
     title: 'Configurações',
     subtitle: 'Gestão de usuários e acessos ao sistema.',
-    render: renderConfiguracoes,
+    render: (area, busca) => import('./views/configuracoes.js').then(m => m.renderConfiguracoes(area, busca)),
   },
 };
 

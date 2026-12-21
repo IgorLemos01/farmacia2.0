@@ -1,3 +1,4 @@
+from flask import current_app, make_response, request
 # pyrefly: ignore[missing-import]
 from flask_restx import Namespace, Resource, fields
 # pyrefly: ignore[missing-import]
@@ -19,7 +20,7 @@ modelo_cadastro = ns.model(
     {
         "nome": fields.String(required=True, example="Ana Silva", description="Nome completo"),
         "email": fields.String(required=True, example="ana@farmaciacouto.com", description="E-mail de login"),
-        "senha": fields.String(required=True, example="senha123", description="Senha (mín. 6 caracteres)"),
+        "senha": fields.String(required=True, example="senha123", description="Senha (8 a 72 caracteres)"),
         "perfil": fields.String(
             example="funcionario",
             description="Perfil do usuário: 'admin' (acesso total) ou 'funcionario' (só os módulos liberados)",
@@ -90,11 +91,24 @@ class Login(Resource):
         email = dados.get("email", "")
         senha = dados.get("senha", "")
 
+        # Limite de tentativas: 5 erros seguidos para o mesmo e-mail (a partir do mesmo IP) bloqueiam por 15 minutos
+        limite = current_app.extensions["limite_login"]
+        ip = request.remote_addr or "?"
+        chave_email = str(email).strip().lower()[:120]
+        espera = limite.segundos_bloqueado(ip, chave_email)
+        if espera:
+            minutos = -(-espera // 60)
+            resposta = make_response({"message": f"Muitas tentativas de login. Tente de novo em {minutos} minuto(s)."}, 429)
+            resposta.headers["Retry-After"] = str(espera)
+            return resposta
+
         try:
             resultado = AuthService.login(email, senha)
         except ValueError as e:
+            limite.registrar_falha(ip, chave_email)
             ns.abort(401, str(e))  # 401 Unauthorized
 
+        limite.registrar_sucesso(ip, chave_email)
         return resultado, 200
 
 

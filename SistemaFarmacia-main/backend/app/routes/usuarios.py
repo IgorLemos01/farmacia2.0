@@ -22,7 +22,7 @@ modelo_usuario_edicao = ns.model(
             description="Módulos liberados (dashboard, clientes, manipulacoes, exames, receitas). O admin acessa todos.",
         ),
         "ativo": fields.Boolean(required=False, example=True, description="False desativa o acesso"),
-        "senha": TextoOpcional(required=False, example="nova-senha", description="Redefine a senha (mín. 6 caracteres)"),
+        "senha": TextoOpcional(required=False, example="nova-senha", description="Redefine a senha (8 a 72 caracteres)"),
         "cargo": TextoOpcional(required=False, example="Farmacêutico Responsável"),
         "registro_profissional": TextoOpcional(required=False, example="CRF-SE 1234"),
         "farmaceutico": fields.Boolean(required=False, example=True, description="Pode ser o farmacêutico responsável das receitas"),

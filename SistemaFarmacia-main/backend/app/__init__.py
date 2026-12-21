@@ -58,12 +58,20 @@ def create_app(config_extra: dict | None = None) -> Flask:
         return {"msg": "Usuário desativado ou removido. Faça login novamente."}, 401
 
     # --- API REST com Swagger embutido ---
+    if app.config.get("TRUST_PROXY"):
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    from app.seguranca import registrar_protecoes
+
+    registrar_protecoes(app)
+
     api = Api(
-        app,
         version="1.0",
         title="Farmácia Couto — API",
         description="API do sistema de gestão da Farmácia Couto.",
-        doc="/api/docs",           # Swagger UI disponível em: http://localhost:5000/api/docs
+        doc="/api/docs" if app.config.get("API_DOCS") else False,   # Swagger UI (só em desenvolvimento)
         prefix="/api",
         authorizations={
             "Bearer": {
@@ -74,6 +82,9 @@ def create_app(config_extra: dict | None = None) -> Flask:
             }
         },
     )
+
+    # `add_specs` só vale em init_app (o construtor o ignora): sem a documentação, o swagger.json também some
+    api.init_app(app, add_specs=bool(app.config.get("API_DOCS")))
 
     # --- Registro de namespaces (grupos de rotas) ---
     from app.routes.auth import ns as auth_ns
