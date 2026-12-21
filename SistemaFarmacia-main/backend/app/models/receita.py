@@ -12,7 +12,7 @@ class Receita(db.Model):
         data_venda          — Data da venda/atendimento (NOT NULL).
         medico_prescritor   — Médico que prescreveu (opcional).
         observacoes         — Instruções adicionais (opcional).
-        farmaceutico_*      — Farmacêutico responsável (cópia do usuário no momento da receita:
+        farmaceutico_*      — Farmacêutico responsável (cópia do usuário ou do cadastro avulso no momento da receita:
                               mudar o cadastro do usuário depois não altera receitas emitidas).
         itens               — Medicamentos da receita (tabela `receita_itens`).
         criado_em           — Data/hora de criação do registro.
@@ -26,6 +26,7 @@ class Receita(db.Model):
     medico_prescritor = db.Column(db.String(200), nullable=True)
     observacoes = db.Column(db.Text, nullable=True)
     farmaceutico_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=True)
+    farmaceutico_cadastro_id = db.Column(db.Integer, db.ForeignKey("farmaceuticos.id"), nullable=True)
     farmaceutico_nome = db.Column(db.String(120), nullable=True)
     farmaceutico_cargo = db.Column(db.String(80), nullable=True)
     farmaceutico_registro = db.Column(db.String(40), nullable=True)
@@ -52,7 +53,9 @@ class Receita(db.Model):
             "observacoes": self.observacoes,
             "farmaceutico": (
                 {
-                    "id": self.farmaceutico_id,
+                    "id": self.farmaceutico_id or self.farmaceutico_cadastro_id,
+                    # identifica de onde veio: usuário (só o número) ou cadastro avulso ("c3")
+                    "chave": str(self.farmaceutico_id) if self.farmaceutico_id else f"c{self.farmaceutico_cadastro_id}",
                     "nome": self.farmaceutico_nome,
                     "cargo": self.farmaceutico_cargo,
                     "registro_profissional": self.farmaceutico_registro,

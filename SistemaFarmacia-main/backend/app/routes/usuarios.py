@@ -5,7 +5,7 @@ from flask_restx import Namespace, Resource, fields
 
 from app.auth_utils import admin_required, modulo_required
 from app.routes.campos import TextoOpcional
-from app.services.receita_service import farmaceuticos_ativos
+from app.services.receita_service import cadastrar_farmaceutico, listar_responsaveis
 from app.services.usuario_service import UsuarioService
 
 ns = Namespace("usuarios", description="Gestão de usuários (somente administradores) e lista de farmacêuticos")
@@ -51,7 +51,27 @@ class FarmaceuticoLista(Resource):
     )
     def get(self):
         """Listar farmacêuticos responsáveis"""
-        return {"itens": [u.responsavel_dict() for u in farmaceuticos_ativos()]}, 200
+        return {"itens": listar_responsaveis()}, 200
+
+    @modulo_required("receitas")
+    @ns.expect(ns.model("FarmaceuticoEntrada", {
+        "nome": fields.String(required=True, example="Ana Souza"),
+        "registro_profissional": fields.String(required=True, example="CRF-BA 12345", description="CRF"),
+        "cargo": fields.String(required=False, example="Farmacêutica"),
+    }), validate=True)
+    @ns.doc(
+        description=(
+            "Cadastra um farmacêutico direto da tela de receitas (sem e-mail nem senha: ele não acessa o sistema). "
+            "Nome e CRF são obrigatórios; o CRF não pode se repetir."
+        ),
+        security="Bearer",
+    )
+    def post(self):
+        """Cadastrar farmacêutico responsável"""
+        try:
+            return {"mensagem": "Farmacêutico cadastrado.", "farmaceutico": cadastrar_farmaceutico(ns.payload)}, 201
+        except ValueError as e:
+            ns.abort(400, str(e))
 
 
 @ns.route("/<int:id>")

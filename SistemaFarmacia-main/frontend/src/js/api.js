@@ -242,6 +242,7 @@ const MOCK_DATA = {
     },
   ],
   // Amostra FICTÍCIA (RMS e laboratórios inventados): o site de demonstração é público.
+  farmaceuticos: [],
   orcamentos: [
     {
       id: 1,
@@ -699,22 +700,33 @@ function conferirOrcamento({ itens, desconto, status, validade_dias: validade })
 const descontoOrcamento = valor => (valor === null || valor === undefined || valor === '' ? 0 : validarValorCatalogo(valor));
 
 // ── Farmacêutico responsável (modo demonstração) ──
-const dadosResponsavel = u => ({ id: u.id, nome: u.nome, cargo: u.cargo || null, registro_profissional: u.registro_profissional || null });
-const farmaceuticosDemo = () => demo.ler('usuarios').filter(u => u.ativo && u.farmaceutico).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+// Quem pode assinar: usuários marcados como farmacêuticos (chave "3") e farmacêuticos cadastrados
+// direto na receita, sem acesso ao sistema (chave "c3").
+const dadosResponsavel = u => ({ id: u.id, chave: String(u.id), nome: u.nome, cargo: u.cargo || null, registro_profissional: u.registro_profissional || null });
+const dadosAvulso = f => ({ id: f.id, chave: `c${f.id}`, nome: f.nome, cargo: f.cargo || null, registro_profissional: f.registro_profissional });
+const comoUsuarios = () => demo.ler('usuarios').filter(u => u.ativo && u.farmaceutico);
+const comoAvulsos = () => demo.ler('farmaceuticos').filter(f => f.ativo !== false);
+const farmaceuticosDemo = () => [...comoUsuarios().map(dadosResponsavel), ...comoAvulsos().map(dadosAvulso)]
+  .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
-function resolverFarmaceuticoDemo(escolhido, { obrigatorio }) {
-  if (escolhido !== null && escolhido !== undefined && escolhido !== '') {
-    const u = farmaceuticosDemo().find(x => String(x.id) === String(escolhido));
-    if (!u) throw new ApiError('Farmacêutico responsável inválido. Escolha um da lista.', 400);
-    return { trocar: true, farmaceutico: dadosResponsavel(u) };
+/** Mesmas regras do backend: o responsável é OPCIONAL (a ficha pode sair em branco). */
+function resolverFarmaceuticoDemo(dados, { aoCadastrar }) {
+  const vazio = v => v === null || v === undefined || v === '';
+  const campos = ['farmaceutico_id', 'farmaceutico_cadastro_id'].filter(c => c in dados);
+  const comValor = campos.filter(c => !vazio(dados[c]));
+  if (comValor.length > 1) throw new ApiError('Escolha só um farmacêutico responsável.', 400);
+  if (comValor.length) {
+    const lista = comValor[0] === 'farmaceutico_id' ? comoUsuarios().map(dadosResponsavel) : comoAvulsos().map(dadosAvulso);
+    const achado = lista.find(x => String(x.id) === String(dados[comValor[0]]));
+    if (!achado) throw new ApiError('Farmacêutico responsável inválido. Escolha um da lista.', 400);
+    return { trocar: true, farmaceutico: achado };
   }
-  if (!obrigatorio) return { trocar: false };
+  if (campos.length) return { trocar: true, farmaceutico: null }; // escolheu "sem farmacêutico"
+  if (!aoCadastrar) return { trocar: false };
   const ator = demoSessaoUsuario();
   if (ator?.farmaceutico) return { trocar: true, farmaceutico: dadosResponsavel(ator) };
   const lista = farmaceuticosDemo();
-  if (lista.length === 1) return { trocar: true, farmaceutico: dadosResponsavel(lista[0]) };
-  if (lista.length > 1) throw new ApiError('Selecione o farmacêutico responsável pela receita.', 400);
-  return { trocar: true, farmaceutico: null };
+  return { trocar: true, farmaceutico: lista.length === 1 ? lista[0] : null };
 }
 
 function validarProfissionais(dados, atual = {}) {
@@ -1001,8 +1013,8 @@ export const api = {
   async cadastrarReceita({ itens, ...dados }) {
     if (!MODO_DEMO) return (await request('/receitas', { method: 'POST', body: { ...dados, itens } })).receita;
     const lista = montarItensReceita(itens);
-    const { farmaceutico } = resolverFarmaceuticoDemo(dados.farmaceutico_id, { obrigatorio: true });
-    const { farmaceutico_id: _ignorado, ...resto } = dados;
+    const { farmaceutico } = resolverFarmaceuticoDemo(dados, { aoCadastrar: true });
+    const { farmaceutico_id: _a, farmaceutico_cadastro_id: _b, ...resto } = dados;
     return demo.inserir('receitas', {
       ...resto,
       farmaceutico,
@@ -1078,7 +1090,7 @@ export const api = {
     if ('medico_prescritor' in dados) mudancas.medico_prescritor = textoItem(dados.medico_prescritor, 200, 'Médico prescritor', 0);
     if ('observacoes' in dados) mudancas.observacoes = textoItem(dados.observacoes, 2000, 'Observações', 0);
     if (dados.data_venda) mudancas.data_venda = dados.data_venda;
-    const resp = resolverFarmaceuticoDemo(dados.farmaceutico_id, { obrigatorio: false });
+    const resp = resolverFarmaceuticoDemo(dados, { aoCadastrar: false });
     if (resp.trocar) mudancas.farmaceutico = resp.farmaceutico;
     if (itens !== undefined) {
       mudancas.itens = montarItensReceita(itens, atual);
@@ -1133,7 +1145,25 @@ export const api = {
   /** Farmacêuticos ativos (para escolher o responsável da receita). */
   async listarFarmaceuticos() {
     if (!MODO_DEMO) return (await request('/usuarios/farmaceuticos')).itens || [];
-    return farmaceuticosDemo().map(dadosResponsavel);
+    return farmaceuticosDemo();
+  },
+
+  /** Cadastra um farmacêutico direto da tela de receitas (sem acesso ao sistema). Nome e CRF são obrigatórios. */
+  async cadastrarFarmaceutico({ nome, registro_profissional: registro, cargo }) {
+    if (!MODO_DEMO) return (await request('/usuarios/farmaceuticos', { method: 'POST', body: { nome, registro_profissional: registro, cargo: cargo || null } })).farmaceutico;
+    const limpo = normalizarNome(nome);
+    if (limpo.length < 2) throw new ApiError('Informe o nome do farmacêutico.', 400);
+    if (limpo.length > 120) throw new ApiError('O nome deve ter no máximo 120 caracteres.', 400);
+    const crf = normalizarNome(registro).toUpperCase();
+    if (!crf) throw new ApiError('Informe o registro profissional (CRF) do farmacêutico.', 400);
+    if (crf.length > 40) throw new ApiError('Registro profissional (CRF) deve ter no máximo 40 caracteres.', 400);
+    const cargoLimpo = normalizarNome(cargo) || null;
+    if (cargoLimpo && cargoLimpo.length > 80) throw new ApiError('Cargo deve ter no máximo 80 caracteres.', 400);
+    if (farmaceuticosDemo().some(f => (f.registro_profissional || '').toUpperCase() === crf)) {
+      throw new ApiError(`Já existe um farmacêutico com o registro ${crf}.`, 400);
+    }
+    const novo = demo.inserir('farmaceuticos', { nome: limpo, cargo: cargoLimpo, registro_profissional: crf, ativo: true });
+    return dadosAvulso(novo);
   },
 
   // --- Relatórios por categoria ---

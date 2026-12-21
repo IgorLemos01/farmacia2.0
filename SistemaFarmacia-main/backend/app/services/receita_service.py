@@ -3,6 +3,7 @@ import datetime
 from app.extensions import db
 from app.models.catalogo_medicamento import CatalogoMedicamento
 from app.models.cliente import Cliente
+from app.models.farmaceutico import Farmaceutico
 from app.models.receita import Receita, ReceitaItem
 from app.models.usuario import Usuario
 from app.services.catalogo_medicamento_service import normalizar_laboratorio, normalizar_rms
@@ -102,42 +103,94 @@ def farmaceuticos_ativos() -> list[Usuario]:
     )
 
 
-def _aplicar_farmaceutico(receita: Receita, usuario: Usuario | None) -> None:
-    receita.farmaceutico_id = usuario.id if usuario else None
-    receita.farmaceutico_nome = usuario.nome if usuario else None
-    receita.farmaceutico_cargo = usuario.cargo if usuario else None
-    receita.farmaceutico_registro = usuario.registro_profissional if usuario else None
+def farmaceuticos_avulsos_ativos() -> list[Farmaceutico]:
+    return Farmaceutico.query.filter_by(ativo=True).order_by(Farmaceutico.nome.asc()).all()
 
 
-def _resolver_farmaceutico(dados: dict, ator: Usuario | None, obrigatorio: bool):
+def _ficha(usuario=None, avulso=None) -> dict:
+    return {
+        "id": usuario.id if usuario else avulso.id,
+        "chave": str(usuario.id) if usuario else f"c{avulso.id}",
+        "nome": (usuario or avulso).nome,
+        "cargo": (usuario or avulso).cargo,
+        "registro_profissional": (usuario or avulso).registro_profissional,
+    }
+
+
+def listar_responsaveis() -> list[dict]:
+    """Quem pode assinar uma receita: usuários marcados como farmacêuticos + cadastros avulsos, por nome."""
+    todos = [_ficha(usuario=u) for u in farmaceuticos_ativos()] + [_ficha(avulso=f) for f in farmaceuticos_avulsos_ativos()]
+    return sorted(todos, key=lambda f: f["nome"].casefold())
+
+
+def cadastrar_farmaceutico(dados: dict) -> dict:
+    """Cadastra um farmacêutico sem acesso ao sistema (nome e CRF obrigatórios)."""
+    nome = " ".join(str(dados.get("nome") or "").split())
+    if len(nome) < 2:
+        raise ValueError("Informe o nome do farmacêutico.")
+    if len(nome) > 120:
+        raise ValueError("O nome deve ter no máximo 120 caracteres.")
+    cargo = texto_opcional(dados.get("cargo"), 80, "Cargo")
+    registro = " ".join(str(dados.get("registro_profissional") or "").split()).upper()
+    if not registro:
+        raise ValueError("Informe o registro profissional (CRF) do farmacêutico.")
+    if len(registro) > 40:
+        raise ValueError("Registro profissional (CRF) deve ter no máximo 40 caracteres.")
+    repetido = Farmaceutico.query.filter_by(registro_profissional=registro, ativo=True).first()
+    if repetido or Usuario.query.filter_by(registro_profissional=registro, farmaceutico=True, ativo=True).first():
+        raise ValueError(f"Já existe um farmacêutico com o registro {registro}.")
+    novo = Farmaceutico(nome=nome, cargo=cargo, registro_profissional=registro)
+    db.session.add(novo)
+    db.session.commit()
+    return _ficha(avulso=novo)
+
+
+def _aplicar_farmaceutico(receita: Receita, escolhido) -> None:
+    """`escolhido`: Usuario, Farmaceutico (cadastro avulso) ou None (ficha em branco, assinatura à mão)."""
+    eh_usuario = isinstance(escolhido, Usuario)
+    receita.farmaceutico_id = escolhido.id if eh_usuario else None
+    receita.farmaceutico_cadastro_id = escolhido.id if escolhido and not eh_usuario else None
+    receita.farmaceutico_nome = escolhido.nome if escolhido else None
+    receita.farmaceutico_cargo = escolhido.cargo if escolhido else None
+    receita.farmaceutico_registro = escolhido.registro_profissional if escolhido else None
+
+
+def _id_valido(valor) -> bool:
+    return isinstance(valor, int) and not isinstance(valor, bool)
+
+
+def _resolver_farmaceutico(dados: dict, ator: Usuario | None, ao_cadastrar: bool):
     """
-    Decide quem é o farmacêutico responsável pela receita.
+    Decide quem é o farmacêutico responsável pela receita. É OPCIONAL: a ficha pode sair em branco.
 
-    1. `farmaceutico_id` enviado: precisa ser um usuário ativo marcado como farmacêutico.
-    2. Sem escolha: o próprio usuário logado, se for farmacêutico.
-    3. Senão, se houver um único farmacêutico ativo, ele (responsável técnico).
-    4. Com vários farmacêuticos e nenhum escolhido: pede para escolher.
-       Sem nenhum farmacêutico cadastrado, a ficha sai com o campo em branco (assinatura à mão).
+    1. `farmaceutico_id` (usuário farmacêutico) ou `farmaceutico_cadastro_id` (cadastro avulso) com valor:
+       precisa estar ativo.
+    2. Um dos dois campos enviado vazio/null: "sem farmacêutico" (assinatura à mão).
+    3. Nenhum dos dois enviado: na edição, mantém o que estava. No cadastro, usa o usuário logado se for
+       farmacêutico ou o único farmacêutico disponível; senão fica em branco.
 
-    Devolve (encontrou_decisao, usuario_ou_None).
+    Devolve (mudou, escolhido): `escolhido` é Usuario, Farmaceutico ou None.
     """
-    escolhido = dados.get("farmaceutico_id")
-    if escolhido not in (None, ""):
-        valido = isinstance(escolhido, int) and not isinstance(escolhido, bool)
-        usuario = db.session.get(Usuario, escolhido) if valido else None
-        if not usuario or not usuario.ativo or not usuario.farmaceutico:
+    campos = [c for c in ("farmaceutico_id", "farmaceutico_cadastro_id") if c in dados]
+    com_valor = [c for c in campos if dados[c] not in (None, "")]
+    if com_valor:
+        if len(com_valor) > 1:
+            raise ValueError("Escolha só um farmacêutico responsável.")
+        campo, valor = com_valor[0], dados[com_valor[0]]
+        modelo = Usuario if campo == "farmaceutico_id" else Farmaceutico
+        escolhido = db.session.get(modelo, valor) if _id_valido(valor) else None
+        ok = escolhido is not None and escolhido.ativo and (modelo is Farmaceutico or escolhido.farmaceutico)
+        if not ok:
             raise ValueError("Farmacêutico responsável inválido. Escolha um da lista.")
-        return True, usuario
-    if not obrigatorio:
+        return True, escolhido
+    if campos:
+        return True, None  # escolheu "sem farmacêutico"
+    if not ao_cadastrar:
         return False, None
     if ator and ator.ativo and ator.farmaceutico:
         return True, ator
-    disponiveis = farmaceuticos_ativos()
-    if len(disponiveis) == 1:
-        return True, disponiveis[0]
-    if len(disponiveis) > 1:
-        raise ValueError("Selecione o farmacêutico responsável pela receita.")
-    return True, None
+    disponiveis = farmaceuticos_ativos() + farmaceuticos_avulsos_ativos()
+    return True, (disponiveis[0] if len(disponiveis) == 1 else None)
 
 
 class ReceitaService:
@@ -180,7 +233,7 @@ class ReceitaService:
             observacoes=texto_opcional(dados.get("observacoes"), 2000, "Observações"),
             itens=_montar_itens(dados.get("itens")),
         )
-        _, farmaceutico = _resolver_farmaceutico(dados, ator, obrigatorio=True)
+        _, farmaceutico = _resolver_farmaceutico(dados, ator, ao_cadastrar=True)
         _aplicar_farmaceutico(receita, farmaceutico)
         db.session.add(receita)
         db.session.commit()
@@ -196,7 +249,7 @@ class ReceitaService:
         # Valida tudo antes de alterar qualquer campo.
         itens = _montar_itens(dados["itens"], receita) if "itens" in dados else None
         # Na edição o responsável só muda se outro for escolhido (o da emissão é mantido).
-        trocar, farmaceutico = _resolver_farmaceutico(dados, None, obrigatorio=False)
+        trocar, farmaceutico = _resolver_farmaceutico(dados, None, ao_cadastrar=False)
         mudancas = {}
         if "medico_prescritor" in dados:
             mudancas["medico_prescritor"] = texto_opcional(dados["medico_prescritor"], 200, "Médico prescritor")

@@ -195,6 +195,20 @@ CREATE TABLE IF NOT EXISTS orcamento_itens (
 
 
 -- -------------------------------------------------------------
+-- 4.3 FARMACEUTICOS — Farmacêuticos cadastrados na tela de receitas (sem acesso ao sistema)
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS farmaceuticos (
+    id                    INT          NOT NULL AUTO_INCREMENT,
+    nome                  VARCHAR(120) NOT NULL,
+    cargo                 VARCHAR(80)  NULL,
+    registro_profissional VARCHAR(40)  NOT NULL,
+    ativo                 TINYINT(1)   NOT NULL DEFAULT 1,
+    criado_em             DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- -------------------------------------------------------------
 -- 5. RECEITAS — Cabeçalho da receita (os medicamentos ficam em RECEITA_ITENS)
 --    Se você já criou uma versão antiga desta tabela (com a coluna "medicamentos"),
 --    apague-a antes de rodar este script:  DROP TABLE receitas;
@@ -208,6 +222,7 @@ CREATE TABLE IF NOT EXISTS receitas (
     observacoes         TEXT         NULL,
     -- Farmacêutico responsável: cópia do usuário no momento da receita
     farmaceutico_id       INT          NULL,
+    farmaceutico_cadastro_id INT       NULL,   -- farmacêutico avulso (tabela FARMACEUTICOS)
     farmaceutico_nome     VARCHAR(120) NULL,
     farmaceutico_cargo    VARCHAR(80)  NULL,
     farmaceutico_registro VARCHAR(40)  NULL,
@@ -216,6 +231,7 @@ CREATE TABLE IF NOT EXISTS receitas (
     PRIMARY KEY (id),
     INDEX idx_receitas_cliente (cliente_id),
     CONSTRAINT fk_receitas_farmaceutico FOREIGN KEY (farmaceutico_id) REFERENCES usuarios (id),
+    CONSTRAINT fk_receitas_farmaceutico_cadastro FOREIGN KEY (farmaceutico_cadastro_id) REFERENCES farmaceuticos (id),
     CONSTRAINT fk_receitas_cliente
         FOREIGN KEY (cliente_id) REFERENCES clientes (id)
         ON UPDATE CASCADE ON DELETE RESTRICT

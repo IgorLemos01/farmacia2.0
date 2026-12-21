@@ -18,9 +18,13 @@ modelo_receita_entrada = ns.model(
             required=False,
             example=1,
             description=(
-                "Farmacêutico responsável (usuário marcado como farmacêutico). Se omitido: o usuário logado, se for "
-                "farmacêutico; senão o único farmacêutico cadastrado. Com vários, é obrigatório escolher."
+                "Farmacêutico responsável (usuário marcado como farmacêutico). OPCIONAL. Se omitido: o usuário logado, "
+                "se for farmacêutico; senão o único farmacêutico disponível; senão a ficha sai em branco. "
+                "Enviar null (nos dois campos) escolhe 'sem farmacêutico'."
             ),
+        ),
+        "farmaceutico_cadastro_id": InteiroOpcional(
+            required=False, example=1, description="Farmacêutico cadastrado direto na receita (sem acesso ao sistema). Use este OU farmaceutico_id."
         ),
         "itens": fields.List(
             fields.Raw,
@@ -40,7 +44,8 @@ modelo_receita_edicao = ns.model(
         "data_venda": TextoOpcional(required=False, example="2026-10-23"),
         "medico_prescritor": TextoOpcional(required=False, example="Dr. Carlos Eduardo (CRM-SE 12345)"),
         "observacoes": TextoOpcional(required=False, example="Tomar após as refeições"),
-        "farmaceutico_id": InteiroOpcional(required=False, example=1, description="Troca o farmacêutico responsável"),
+        "farmaceutico_id": InteiroOpcional(required=False, example=1, description="Troca o farmacêutico responsável (null = sem farmacêutico)"),
+        "farmaceutico_cadastro_id": InteiroOpcional(required=False, example=1, description="Troca por um farmacêutico cadastrado direto na receita"),
         "itens": fields.List(
             fields.Raw,
             required=False,

@@ -14,6 +14,7 @@ import { baixarPdfReceita, formatarDataBR, imprimirPdfReceita } from '../pdf.js'
 import { criarSeletorPaciente } from '../seletorPaciente.js';
 import { botoesAcoes, confirmarEExcluir, escapeHtml as esc, hojeISO, ligarAcoes, semAcento } from '../utils.js';
 
+const MANTER_FARMACEUTICO = '__manter__'; // edição: o farmacêutico da emissão foi desativado e continua valendo
 const MAX_MEDICAMENTOS = 12; // limite da API (3 por folha impressa)
 const MAX_NA_LISTA = 3;
 
@@ -190,14 +191,32 @@ export async function renderReceitas(container) {
             </div>
 
             <div class="form-group form-group-full">
-              <label class="form-label" for="rec_farmaceutico">Farmacêutico Responsável ${farmaceuticos.length ? '<span class="req">*</span>' : ''}</label>
-              ${farmaceuticos.length
-                ? `<select class="form-select" id="rec_farmaceutico">
-                     <option value="">-- Selecione o farmacêutico do turno --</option>
-                     ${farmaceuticos.map(f => `<option value="${Number(f.id)}">${esc(f.nome)}${f.registro_profissional ? ` — ${esc(f.registro_profissional)}` : ''}</option>`).join('')}
-                   </select>`
-                : `<p class="form-dica" id="rec_farmaceutico">Nenhum farmacêutico cadastrado: a ficha sai com o campo em branco para assinatura à mão.
-                     Um administrador pode marcar o farmacêutico (com o CRF) em Configurações → Usuários.</p>`}
+              <label class="form-label" for="rec_farmaceutico">Farmacêutico Responsável <span style="font-weight: 500; color: var(--text-muted);">(opcional)</span></label>
+              <div style="display: flex; gap: 8px; align-items: flex-start;">
+                <select class="form-select" id="rec_farmaceutico" style="flex: 1;"></select>
+                <button type="button" class="btn btn-secondary" id="btnNovoFarmaceutico" title="Cadastra um farmacêutico que ainda não está na lista">+ Novo farmacêutico</button>
+              </div>
+              <div id="rec_novo_farm" class="carrinho" hidden style="padding: 14px; margin-top: 10px;">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="nf_nome">Nome <span class="req">*</span></label>
+                    <input type="text" class="form-input" id="nf_nome" maxlength="120" autocomplete="off"/>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="nf_crf">CRF <span class="req">*</span></label>
+                    <input type="text" class="form-input" id="nf_crf" maxlength="40" autocomplete="off" placeholder="CRF-BA 12345"/>
+                  </div>
+                  <div class="form-group form-group-full">
+                    <label class="form-label" for="nf_cargo">Cargo</label>
+                    <input type="text" class="form-input" id="nf_cargo" maxlength="80" autocomplete="off" placeholder="Farmacêutico Responsável"/>
+                  </div>
+                </div>
+                <div class="form-acoes" style="margin-top: 10px;">
+                  <button type="button" class="btn btn-secondary" id="btnCancelarNovoFarm">Cancelar</button>
+                  <button type="button" class="btn btn-primary" id="btnSalvarNovoFarm">Salvar farmacêutico</button>
+                </div>
+              </div>
+              <small class="form-dica">Sem escolher, a ficha sai com o campo em branco para assinatura à mão.</small>
             </div>
 
             <div class="form-group form-group-full">
@@ -228,7 +247,7 @@ export async function renderReceitas(container) {
   const form = campo('formReceita');
   const listaItens = campo('rec_itens');
   const btnAdicionar = campo('btnAdicionarMedicamento');
-  const selectFarmaceutico = farmaceuticos.length ? campo('rec_farmaceutico') : null;
+  const selectFarmaceutico = campo('rec_farmaceutico');
   const botoesSalvar = [campo('btnSalvarReceita'), campo('btnSalvarImprimirReceita')];
 
   const catalogoPorId = new Map(catalogo.map(m => [m.id, m]));
@@ -238,9 +257,48 @@ export async function renderReceitas(container) {
 
   /** Farmacêutico padrão: o próprio usuário (se for farmacêutico) ou o único cadastrado. */
   function farmaceuticoPadrao() {
-    if (farmaceuticos.some(f => String(f.id) === String(logado?.id))) return String(logado.id);
-    return farmaceuticos.length === 1 ? String(farmaceuticos[0].id) : '';
+    if (farmaceuticos.some(f => f.chave === String(logado?.id))) return String(logado.id);
+    return farmaceuticos.length === 1 ? farmaceuticos[0].chave : '';
   }
+
+  const rotuloFarmaceutico = f => `${f.nome}${f.registro_profissional ? ` — ${f.registro_profissional}` : ''}`;
+
+  /** Redesenha a lista de farmacêuticos (a opção "sem farmacêutico" é sempre a primeira). */
+  function desenharFarmaceuticos(selecionar = selectFarmaceutico.value) {
+    selectFarmaceutico.replaceChildren(new Option('Sem farmacêutico (assinatura à mão)', ''));
+    farmaceuticos.forEach(f => selectFarmaceutico.add(new Option(rotuloFarmaceutico(f), f.chave)));
+    selectFarmaceutico.value = [...selectFarmaceutico.options].some(o => o.value === selecionar) ? selecionar : '';
+  }
+  desenharFarmaceuticos('');
+
+  // ── Novo farmacêutico (sem precisar de um administrador) ──
+  const painelNovoFarm = campo('rec_novo_farm');
+  const fecharNovoFarm = () => { painelNovoFarm.hidden = true; };
+  campo('btnNovoFarmaceutico').onclick = () => {
+    painelNovoFarm.hidden = false;
+    ['nf_nome', 'nf_crf', 'nf_cargo'].forEach(id => { campo(id).value = ''; });
+    campo('nf_nome').focus();
+  };
+  campo('btnCancelarNovoFarm').onclick = fecharNovoFarm;
+  campo('btnSalvarNovoFarm').onclick = async () => {
+    const botao = campo('btnSalvarNovoFarm');
+    botao.disabled = true;
+    try {
+      const novo = await api.cadastrarFarmaceutico({
+        nome: campo('nf_nome').value,
+        registro_profissional: campo('nf_crf').value,
+        cargo: campo('nf_cargo').value,
+      });
+      farmaceuticos.push(novo);
+      farmaceuticos.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+      desenharFarmaceuticos(novo.chave);
+      fecharNovoFarm();
+    } catch (err) {
+      alert('Não foi possível cadastrar o farmacêutico: ' + err.message);
+    } finally {
+      botao.disabled = false;
+    }
+  };
 
   // ── Medicamentos ────────────────────────────────────────
   function buscarNoCatalogo(termo) {
@@ -385,15 +443,21 @@ export async function renderReceitas(container) {
       ? ''
       : 'O catálogo está vazio: use "+ Cadastrar novo medicamento" na busca do medicamento.';
     botoesSalvar.forEach(b => { b.disabled = false; });
-    if (selectFarmaceutico) selectFarmaceutico.value = farmaceuticoPadrao();
+    fecharNovoFarm();
+    desenharFarmaceuticos(farmaceuticoPadrao());
 
     if (receita) {
       campo('rec_data').value = receita.data_venda || hojeISO();
       campo('rec_medico').value = receita.medico_prescritor || '';
       campo('rec_obs').value = receita.observacoes || '';
-      if (selectFarmaceutico) {
-        const atual = receita.farmaceutico?.id;
-        selectFarmaceutico.value = farmaceuticos.some(f => String(f.id) === String(atual)) ? String(atual) : '';
+      const atual = receita.farmaceutico;
+      const chaveAtual = atual ? String(atual.chave ?? atual.id) : '';
+      if (atual && !farmaceuticos.some(f => f.chave === chaveAtual)) {
+        // quem assinou na emissão foi desativado: continua escolhível para a edição não apagar o nome
+        selectFarmaceutico.add(new Option(`${rotuloFarmaceutico(atual)} (mantido da emissão)`, MANTER_FARMACEUTICO));
+        selectFarmaceutico.value = MANTER_FARMACEUTICO;
+      } else {
+        selectFarmaceutico.value = chaveAtual;
       }
       (receita.itens || []).forEach(i => adicionarItem(i));
       // o paciente de uma receita já registrada não pode ser trocado
@@ -445,10 +509,11 @@ export async function renderReceitas(container) {
       observacoes: campo('rec_obs').value.trim() || null,
       itens,
     };
-    if (selectFarmaceutico) {
-      // receita antiga sem farmacêutico pode ser editada sem escolher um (fica como estava)
-      if (!selectFarmaceutico.value && !editando) throw new Error('Selecione o farmacêutico responsável.');
-      if (selectFarmaceutico.value) corpo.farmaceutico_id = Number(selectFarmaceutico.value);
+    // Farmacêutico é opcional: vazio = ficha em branco; um número = usuário; "c3" = cadastrado na receita
+    const escolhido = selectFarmaceutico.value;
+    if (escolhido !== MANTER_FARMACEUTICO) {
+      corpo.farmaceutico_id = /^\d+$/.test(escolhido) ? Number(escolhido) : null;
+      corpo.farmaceutico_cadastro_id = /^c\d+$/.test(escolhido) ? Number(escolhido.slice(1)) : null;
     }
     if (!editando) {
       corpo.cliente_id = seletor.paciente.id;

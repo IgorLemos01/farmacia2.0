@@ -548,7 +548,7 @@ describe('farmacêutico responsável (vem do cadastro de usuários)', () => {
     expect(ler('receitas')[0].farmaceutico).toMatchObject({ nome: 'Bruno Farmacêutico', registro_profissional: 'CRF-SE 2' });
   });
 
-  it('atendente com vários farmacêuticos precisa escolher o do turno', async () => {
+  it('farmacêutico é opcional: com vários, a ficha sai em branco se ninguém for escolhido', async () => {
     guardar('usuarios', [
       usuario(1, 'Ana Farmacêutica', { farmaceutico: true, registro_profissional: 'CRF-SE 1' }),
       usuario(2, 'Bruno Farmacêutico', { farmaceutico: true, registro_profissional: 'CRF-SE 2' }),
@@ -558,24 +558,88 @@ describe('farmacêutico responsável (vem do cadastro de usuários)', () => {
     await montar();
     campo('btnAbrirModalReceita').click();
     expect(campo('rec_farmaceutico').value).toBe('');
+    expect(campo('rec_farmaceutico').textContent).toContain('Sem farmacêutico');
     expect(campo('rec_farmaceutico').textContent).toContain('CRF-SE 1');
     await salvarComPaciente();
-    await vi.waitFor(() => expect(alerta).toHaveBeenCalledWith('Selecione o farmacêutico responsável.'));
+    await vi.waitFor(() => expect(ler('receitas')).toHaveLength(1));
+    expect(ler('receitas')[0].farmaceutico).toBeNull();
+    expect(alerta).not.toHaveBeenCalled();
+  });
+
+  it('dá para escolher um farmacêutico da lista', async () => {
+    guardar('usuarios', [
+      usuario(1, 'Ana Farmacêutica', { farmaceutico: true, registro_profissional: 'CRF-SE 1' }),
+      usuario(2, 'Bruno Farmacêutico', { farmaceutico: true, registro_profissional: 'CRF-SE 2' }),
+      usuario(3, 'Carla Atendente'),
+    ]);
+    localStorage.setItem('fc_demo_sessao', '3');
+    await montar();
+    campo('btnAbrirModalReceita').click();
     campo('rec_farmaceutico').value = '1';
-    enviar('formReceita');
+    await salvarComPaciente();
     await vi.waitFor(() => expect(ler('receitas')).toHaveLength(1));
     expect(ler('receitas')[0].farmaceutico.nome).toBe('Ana Farmacêutica');
   });
 
-  it('sem farmacêutico cadastrado, avisa que a ficha sai em branco para assinatura', async () => {
+  it('sem farmacêutico cadastrado, a lista só tem "sem farmacêutico" e a ficha sai em branco', async () => {
     guardar('usuarios', [usuario(3, 'Carla Atendente')]);
     localStorage.setItem('fc_demo_sessao', '3');
     await montar();
     campo('btnAbrirModalReceita').click();
-    expect(campo('rec_farmaceutico').tagName).toBe('P');
-    expect(campo('rec_farmaceutico').textContent).toContain('em branco');
+    expect(campo('rec_farmaceutico').options).toHaveLength(1);
     await salvarComPaciente();
     await vi.waitFor(() => expect(ler('receitas')).toHaveLength(1));
     expect(ler('receitas')[0].farmaceutico).toBeNull();
+  });
+
+  it('"+ Novo farmacêutico" cadastra na hora (sem administrador), seleciona e assina a receita', async () => {
+    guardar('usuarios', [usuario(3, 'Carla Atendente')]);
+    localStorage.setItem('fc_demo_sessao', '3');
+    await montar();
+    campo('btnAbrirModalReceita').click();
+    expect(campo('rec_novo_farm').hidden).toBe(true);
+    campo('btnNovoFarmaceutico').click();
+    expect(campo('rec_novo_farm').hidden).toBe(false);
+
+    campo('btnSalvarNovoFarm').click();            // sem nome e CRF
+    await vi.waitFor(() => expect(alerta).toHaveBeenCalled());
+    expect(alerta.mock.lastCall[0]).toContain('Informe o nome');
+
+    campo('nf_nome').value = 'Dra. Ana Souza';
+    campo('nf_crf').value = 'crf-ba 123';
+    campo('nf_cargo').value = 'Farmacêutica';
+    campo('btnSalvarNovoFarm').click();
+    await vi.waitFor(() => expect(campo('rec_novo_farm').hidden).toBe(true));
+    expect(campo('rec_farmaceutico').selectedOptions[0].textContent).toBe('Dra. Ana Souza — CRF-BA 123');
+    expect(ler('farmaceuticos')).toHaveLength(1);
+
+    await salvarComPaciente();
+    await vi.waitFor(() => expect(ler('receitas')).toHaveLength(1));
+    expect(ler('receitas')[0].farmaceutico).toMatchObject({ nome: 'Dra. Ana Souza', registro_profissional: 'CRF-BA 123', cargo: 'Farmacêutica', chave: 'c' + ler('farmaceuticos')[0].id });
+
+    // CRF repetido é recusado
+    campo('btnAbrirModalReceita').click();
+    campo('btnNovoFarmaceutico').click();
+    campo('nf_nome').value = 'Outra';
+    campo('nf_crf').value = 'CRF-BA 123';
+    campo('btnSalvarNovoFarm').click();
+    await vi.waitFor(() => expect(alerta.mock.lastCall[0]).toContain('Já existe um farmacêutico'));
+  });
+
+  it('editar uma receita mantém o farmacêutico, e dá para tirá-lo', async () => {
+    guardar('usuarios', [usuario(1, 'Ana Farmacêutica', { farmaceutico: true, registro_profissional: 'CRF-SE 1' }), usuario(3, 'Carla Atendente')]);
+    localStorage.setItem('fc_demo_sessao', '3');
+    await montar();
+    campo('btnAbrirModalReceita').click();
+    await salvarComPaciente();
+    await vi.waitFor(() => expect(ler('receitas')).toHaveLength(1));
+    expect(ler('receitas')[0].farmaceutico.nome).toBe('Ana Farmacêutica'); // o único farmacêutico entra sozinho
+
+    await vi.waitFor(() => expect(document.querySelector('[data-acao="editar"]')).toBeTruthy());
+    document.querySelector('[data-acao="editar"]').click();
+    await vi.waitFor(() => expect(campo('rec_farmaceutico').value).toBe('1'));
+    campo('rec_farmaceutico').value = '';
+    enviar('formReceita');
+    await vi.waitFor(() => expect(ler('receitas')[0].farmaceutico).toBeNull());
   });
 });

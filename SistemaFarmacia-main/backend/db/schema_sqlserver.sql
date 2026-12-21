@@ -152,6 +152,23 @@ END
 GO
 
 -- -------------------------------------------------------------
+-- 5.9 Tabela FARMACEUTICOS (cadastrados na tela de receitas, sem acesso ao sistema)
+-- -------------------------------------------------------------
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = N'farmaceuticos')
+BEGIN
+    CREATE TABLE farmaceuticos (
+        id                    INT IDENTITY(1,1)  NOT NULL,
+        nome                  NVARCHAR(120)      NOT NULL,
+        cargo                 NVARCHAR(80)       NULL,
+        registro_profissional NVARCHAR(40)       NOT NULL,
+        ativo                 BIT                NOT NULL DEFAULT 1,
+        criado_em             DATETIME           NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT pk_farmaceuticos PRIMARY KEY (id)
+    );
+END
+GO
+
+-- -------------------------------------------------------------
 -- 6. Tabela RECEITAS (cabeçalho da receita; os medicamentos ficam em RECEITA_ITENS)
 --    Se você já criou uma versão antiga desta tabela (com a coluna "medicamentos"),
 --    apague-a antes de rodar este script:  DROP TABLE receitas;
@@ -166,6 +183,7 @@ BEGIN
         observacoes         NVARCHAR(MAX)       NULL,
         -- Farmacêutico responsável: cópia do usuário no momento da receita
         farmaceutico_id       INT               NULL,
+        farmaceutico_cadastro_id INT            NULL,   -- farmacêutico avulso (tabela FARMACEUTICOS)
         farmaceutico_nome     NVARCHAR(120)     NULL,
         farmaceutico_cargo    NVARCHAR(80)      NULL,
         farmaceutico_registro NVARCHAR(40)      NULL,
@@ -173,6 +191,7 @@ BEGIN
 
         CONSTRAINT pk_receitas PRIMARY KEY (id),
         CONSTRAINT fk_receitas_farmaceutico FOREIGN KEY (farmaceutico_id) REFERENCES usuarios(id),
+        CONSTRAINT fk_receitas_farmaceutico_cadastro FOREIGN KEY (farmaceutico_cadastro_id) REFERENCES farmaceuticos(id),
         CONSTRAINT fk_receitas_cliente FOREIGN KEY (cliente_id) 
             REFERENCES clientes(id) ON UPDATE CASCADE ON DELETE NO ACTION
     );
