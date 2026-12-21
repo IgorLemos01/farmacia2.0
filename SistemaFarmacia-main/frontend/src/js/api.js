@@ -297,7 +297,7 @@ const MOCK_DATA = {
     ['VITAMINA B12', 38],
     ['VITAMINA C', 6],
     ['ANTI FIRE GLOBULINA', 61],
-    ['anti TPO', 201],
+    ['anti TPO', 21],
     ['ASLO', 11],
     ['C3', 40],
     ['C4', 40],
