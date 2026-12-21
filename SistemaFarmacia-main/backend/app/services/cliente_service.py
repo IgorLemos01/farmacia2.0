@@ -165,9 +165,9 @@ class ClienteService:
             raise LookupError("Cliente não encontrado.")
 
         # Integridade referencial
-        if cliente.manipulacoes.count() > 0 or cliente.exames.count() > 0 or cliente.receitas.count() > 0:
+        if cliente.manipulacoes.count() > 0 or cliente.exames.count() > 0 or cliente.receitas.count() > 0 or cliente.orcamentos.count() > 0:
             raise ValueError(
-                "Não é possível excluir este cliente pois existem manipulações, exames ou receitas vinculados."
+                "Não é possível excluir este cliente pois existem manipulações, exames, receitas ou orçamentos vinculados."
             )
 
         db.session.delete(cliente)

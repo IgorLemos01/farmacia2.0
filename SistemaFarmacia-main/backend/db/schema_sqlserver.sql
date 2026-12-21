@@ -211,6 +211,50 @@ END
 GO
 
 -- -------------------------------------------------------------
+-- 6.1 Tabelas ORCAMENTOS e ORCAMENTO_ITENS (orçamento do cliente, PDF gerado na tela)
+--     `valor` = soma dos itens (quantidade x valor unitário) menos o desconto.
+-- -------------------------------------------------------------
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = N'orcamentos')
+BEGIN
+    CREATE TABLE orcamentos (
+        id              INT IDENTITY(1,1)   NOT NULL,
+        cliente_id      INT                 NOT NULL,
+        data            DATE                NOT NULL DEFAULT CAST(GETDATE() AS DATE),
+        validade_dias   INT                 NOT NULL DEFAULT 7,
+        desconto        DECIMAL(10, 2)      NOT NULL DEFAULT 0,
+        valor           DECIMAL(10, 2)      NOT NULL DEFAULT 0,
+        status          NVARCHAR(10)        NOT NULL DEFAULT N'Pendente',
+        observacoes     NVARCHAR(MAX)       NULL,
+        criado_em       DATETIME            NOT NULL DEFAULT GETDATE(),
+
+        CONSTRAINT pk_orcamentos PRIMARY KEY (id),
+        CONSTRAINT fk_orcamentos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id),
+        CONSTRAINT ck_orcamentos_status CHECK (status IN (N'Pendente', N'Aprovado', N'Recusado'))
+    );
+    CREATE NONCLUSTERED INDEX idx_orcamentos_cliente ON orcamentos(cliente_id);
+    CREATE NONCLUSTERED INDEX idx_orcamentos_data ON orcamentos(data);
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = N'orcamento_itens')
+BEGIN
+    CREATE TABLE orcamento_itens (
+        id              INT IDENTITY(1,1)   NOT NULL,
+        orcamento_id    INT                 NOT NULL,
+        ordem           INT                 NOT NULL DEFAULT 0,
+        nome            NVARCHAR(300)       NOT NULL,
+        quantidade      INT                 NOT NULL DEFAULT 1,
+        valor           DECIMAL(10, 2)      NOT NULL DEFAULT 0,
+
+        CONSTRAINT pk_orcamento_itens PRIMARY KEY (id),
+        CONSTRAINT fk_orcamento_itens_orcamento FOREIGN KEY (orcamento_id)
+            REFERENCES orcamentos(id) ON DELETE CASCADE
+    );
+    CREATE NONCLUSTERED INDEX idx_orcamento_itens_orcamento ON orcamento_itens(orcamento_id);
+END
+GO
+
+-- -------------------------------------------------------------
 -- 7. Tabela CATALOGO_EXAMES (nome e valor dos exames oferecidos)
 --    O registro em EXAMES guarda uma cópia do nome e do valor, então
 --    mudar o preço aqui não altera exames já realizados.

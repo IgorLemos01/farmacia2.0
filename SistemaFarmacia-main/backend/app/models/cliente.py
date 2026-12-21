@@ -56,6 +56,7 @@ class Cliente(db.Model):
     manipulacoes = db.relationship("Manipulacao", back_populates="cliente", lazy="dynamic")
     exames = db.relationship("Exame", back_populates="cliente", lazy="dynamic")
     receitas = db.relationship("Receita", back_populates="cliente", lazy="dynamic")
+    orcamentos = db.relationship("Orcamento", back_populates="cliente", lazy="dynamic")
 
     @property
     def endereco_completo(self) -> str:

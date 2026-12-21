@@ -156,6 +156,45 @@ CREATE TABLE IF NOT EXISTS exame_itens (
 
 
 -- -------------------------------------------------------------
+-- 4.2 ORCAMENTOS — Orçamento de um cliente (PDF gerado na tela)
+--     `valor` = soma dos itens (quantidade x valor unitário) menos o desconto.
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS orcamentos (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    cliente_id      INT             NOT NULL,
+    data            DATE            NOT NULL DEFAULT (CURRENT_DATE),
+    validade_dias   INT             NOT NULL DEFAULT 7,
+    desconto        DECIMAL(10, 2)  NOT NULL DEFAULT 0,
+    valor           DECIMAL(10, 2)  NOT NULL DEFAULT 0,
+    status          ENUM('Pendente', 'Aprovado', 'Recusado') NOT NULL DEFAULT 'Pendente',
+    observacoes     TEXT            NULL,
+    criado_em       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    INDEX idx_orcamentos_cliente (cliente_id),
+    INDEX idx_orcamentos_data (data),
+    CONSTRAINT fk_orcamentos_cliente
+        FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS orcamento_itens (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    orcamento_id    INT             NOT NULL,
+    ordem           INT             NOT NULL DEFAULT 0,
+    nome            VARCHAR(300)    NOT NULL,
+    quantidade      INT             NOT NULL DEFAULT 1,
+    valor           DECIMAL(10, 2)  NOT NULL DEFAULT 0,   -- valor unitário
+
+    PRIMARY KEY (id),
+    INDEX idx_orcamento_itens_orcamento (orcamento_id),
+    CONSTRAINT fk_orcamento_itens_orcamento
+        FOREIGN KEY (orcamento_id) REFERENCES orcamentos (id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- -------------------------------------------------------------
 -- 5. RECEITAS — Cabeçalho da receita (os medicamentos ficam em RECEITA_ITENS)
 --    Se você já criou uma versão antiga desta tabela (com a coluna "medicamentos"),
 --    apague-a antes de rodar este script:  DROP TABLE receitas;

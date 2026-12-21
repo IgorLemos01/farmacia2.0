@@ -60,7 +60,7 @@ describe('Configurações — modo demonstração', () => {
     preencher('usr_senha', 'segredo1');
     preencher('usr_perfil', 'admin');
     document.getElementById('usr_perfil').dispatchEvent(new Event('change'));
-    expect(marcados()).toHaveLength(5);
+    expect(marcados()).toHaveLength(6);
     expect([...document.querySelectorAll('input[name="usr_modulo"]')].every(i => i.disabled)).toBe(true);
 
     enviar('formUsuario');

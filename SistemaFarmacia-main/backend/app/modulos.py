@@ -4,11 +4,11 @@ PERFIS = ("admin", "funcionario")
 
 # Cada módulo corresponde a uma tela do sistema. A tela de Configurações (usuários e
 # catálogos) não é um módulo: é exclusiva do perfil admin.
-MODULOS = ("dashboard", "clientes", "manipulacoes", "exames", "receitas")
+MODULOS = ("dashboard", "clientes", "manipulacoes", "exames", "receitas", "orcamentos")
 
 # Quem pode CONSULTAR a lista de clientes: todo módulo que precisa escolher um paciente
 # ou mostrar dados dele. Criar, editar, excluir e abrir o dossiê exige o módulo "clientes".
-MODULOS_QUE_LEEM_CLIENTES = ("clientes", "manipulacoes", "exames", "receitas", "dashboard")
+MODULOS_QUE_LEEM_CLIENTES = ("clientes", "manipulacoes", "exames", "receitas", "orcamentos", "dashboard")
 
 
 def normalizar_modulos(valor) -> list[str]:
@@ -34,4 +34,4 @@ def normalizar_modulos(valor) -> list[str]:
 # no balcão (manipulação, exames e receitas) precisa cadastrar o paciente na hora, só com nome
 # e telefone, e completar os dados em atendimentos futuros. Excluir e abrir o dossiê continua
 # exigindo o módulo "clientes".
-MODULOS_QUE_CADASTRAM_CLIENTES = ("clientes", "manipulacoes", "exames", "receitas")
+MODULOS_QUE_CADASTRAM_CLIENTES = ("clientes", "manipulacoes", "exames", "receitas", "orcamentos")

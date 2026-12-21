@@ -40,7 +40,7 @@ modelo_importacao = ns.model(
 
 @ns.route("")
 class CatalogoLista(Resource):
-    @modulo_required('exames')
+    @modulo_required('exames', 'orcamentos')
     @ns.doc(
         description="Lista o catálogo. Qualquer usuário logado pode consultar (o cadastro de exames usa esta lista).",
         security="Bearer",

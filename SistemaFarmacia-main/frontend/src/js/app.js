@@ -12,6 +12,7 @@ import { renderClientes } from './views/clientes.js';
 import { renderManipulacoes } from './views/manipulacoes.js';
 import { renderExames } from './views/exames.js';
 import { renderReceitas } from './views/receitas.js';
+import { renderOrcamentos } from './views/orcamentos.js';
 import { renderConfiguracoes } from './views/configuracoes.js';
 
 const ROUTE_CONFIG = {
@@ -40,6 +41,11 @@ const ROUTE_CONFIG = {
     subtitle: 'Registro de medicamentos prescritos e médicos responsáveis.',
     render: renderReceitas,
   },
+  orcamentos: {
+    title: 'Orçamentos',
+    subtitle: 'Orçamentos dos clientes, com PDF pronto para enviar ou imprimir.',
+    render: renderOrcamentos,
+  },
   configuracoes: {
     title: 'Configurações',
     subtitle: 'Gestão de usuários e acessos ao sistema.',
@@ -52,6 +58,7 @@ const BOTAO_NOVO = {
   manipulacoes: 'btnAbrirModalManip',
   exames: 'btnAbrirModalExame',
   receitas: 'btnAbrirModalReceita',
+  orcamentos: 'btnAbrirModalOrcamento',
   clientes: 'btnAbrirModalCliente',
 };
 

@@ -10,6 +10,7 @@ export const MODULOS = [
   { chave: 'manipulacoes', rotulo: 'Manipulação', descricao: 'Pedidos de manipulação' },
   { chave: 'exames', rotulo: 'Exames', descricao: 'Registro de exames' },
   { chave: 'receitas', rotulo: 'Receitas', descricao: 'Receitas e PDF da ficha' },
+  { chave: 'orcamentos', rotulo: 'Orçamentos', descricao: 'Orçamentos dos clientes em PDF' },
 ];
 
 export const CHAVES_MODULOS = MODULOS.map(m => m.chave);

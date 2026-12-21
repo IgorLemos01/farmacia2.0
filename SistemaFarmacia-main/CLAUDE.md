@@ -31,7 +31,7 @@ SistemaFarmacia/
 - `privacidade.html` → Política de Privacidade (LGPD), ligada no rodapé da landing. Ao mudar a forma de tratar
   dados de clientes, atualize o texto e a data no topo da página.
 - Botão **Novo Atendimento** (topo do sistema): menu com Nova manipulação, Registrar exames, Nova receita e
-  Novo cliente; cada opção só aparece para quem tem o módulo e já abre o formulário da tela.
+  Novo cliente (e Novo orçamento); cada opção só aparece para quem tem o módulo e já abre o formulário da tela.
 
 ```bash
 # Instalar dependências
@@ -134,7 +134,7 @@ usuários em **Configurações → Usuários**, escolhendo o **perfil** e os **m
 
 **Perfis e módulos** (regra aplicada no servidor em toda rota; a tela só esconde o que daria 403):
 - `admin`: todos os módulos + Configurações (usuários e catálogos).
-- `funcionario`: só os módulos marcados (`dashboard`, `clientes`, `manipulacoes`, `exames`, `receitas`;
+- `funcionario`: só os módulos marcados (`dashboard`, `clientes`, `manipulacoes`, `exames`, `receitas`, `orcamentos`;
   ao menos um). Guardados em `usuarios.modulos`, separados por vírgula.
 - Dashboard é só consulta das listas e dos relatórios de todas as categorias. Quem tem Manipulações, Exames ou
   Receitas também **consulta, cadastra (cadastro rápido) e completa** clientes, para atender no balcão; excluir e
@@ -270,6 +270,30 @@ responde **409** com o existente em `medicamento` (a tela usa esse). Tela: **Con
 - **Mudança de banco**: `receitas` perdeu a coluna `medicamentos` e ganhou `observacoes`
   (`medico_prescritor` agora é opcional), e existe a tabela nova `receita_itens`. Se o banco já tinha a
   tabela `receitas` antiga, apague-a antes (`DROP TABLE receitas;`) para a nova ser criada.
+
+## Orçamentos (módulo `orcamentos`)
+
+Item **Orçamentos** na barra lateral (e "Novo orçamento" no menu Novo Atendimento). Registra o orçamento de um
+cliente e gera o PDF a partir do orçamento salvo. Tabelas `orcamentos` e `orcamento_itens` (criadas sozinhas;
+SQL manual em `backend/db/schema*.sql`). Banco que já existia: nada a fazer além de subir a API (`db.create_all()`
+cria as tabelas novas); quem usa o SQL manual roda só os blocos 4.2 (MySQL) / 6.1 (SQL Server).
+
+| Método | Rota                    | Quem                | Descrição                                                          |
+|--------|-------------------------|---------------------|--------------------------------------------------------------------|
+| GET    | /api/orcamentos         | módulo orçamentos   | Lista (filtros `cliente_id`, `status`, `pagina`, `limite`)         |
+| POST   | /api/orcamentos         | módulo orçamentos   | Cria: `cliente_id`, `itens`, `data?`, `validade_dias?`, `desconto?`, `status?`, `observacoes?` |
+| GET/PUT/DELETE | /api/orcamentos/{id} | módulo orçamentos | Consulta, altera (`itens` substitui a lista) ou exclui             |
+
+- Item = `{nome, quantidade?, valor}` (descrição livre; `valor` é o unitário; 1 a 40 itens). Na tela, a busca traz os
+  exames do catálogo (o GET do catálogo também vale para quem tem o módulo orçamentos) e "+ Item avulso" serve para
+  fórmulas de manipulação e outros serviços. Total = soma(quantidade × valor) − desconto, calculado no servidor.
+- Situação: `Pendente` (padrão), `Aprovado`, `Recusado`. Validade padrão de 7 dias (1 a 365); `valido_ate` vem calculado.
+- Cliente com orçamento não pode ser excluído; o cliente de um orçamento não troca. Quem tem o módulo lê e cadastra clientes.
+- **PDF** (`montarPdfOrcamentoRegistrado` em `src/js/orcamento.js`): A4 em pé, faixa azul com a farmácia e o
+  "Orçamento Nº 0012", quadro do cliente (validade e situação), tabela com Qtd / Valor unit. / Subtotal, subtotal,
+  desconto, TOTAL, observações, condições, assinatura (emitente e "de acordo do cliente") e rodapé "Página x de y".
+  Botões na lista: baixar PDF e imprimir; no formulário: "Salvar e gerar PDF". Os orçamentos rápidos dos formulários
+  de Exames e Manipulação (sem salvar) continuam como eram.
 
 ## Relatórios (Dashboard)
 

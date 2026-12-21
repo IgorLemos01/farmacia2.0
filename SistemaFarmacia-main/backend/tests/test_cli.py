@@ -1,6 +1,7 @@
 """Comandos de terminal: `flask --app run criar-admin` e `redefinir-senha`."""
 import pytest
 
+from app.modulos import MODULOS
 from app.models.usuario import Usuario
 from tests.conftest import login
 
@@ -22,7 +23,7 @@ def test_cria_admin_com_senha_digitada_duas_vezes(runner, client):
 
     token = client.post("/api/auth/login", json={"email": "leandro@farmacia.com", "senha": "segredo-forte"}).get_json()["access_token"]
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).get_json()
-    assert me["perfil"] == "admin" and len(me["modulos"]) == 5
+    assert me["perfil"] == "admin" and len(me["modulos"]) == len(MODULOS)
 
 
 def test_senhas_diferentes_nao_criam_nada(runner, app):

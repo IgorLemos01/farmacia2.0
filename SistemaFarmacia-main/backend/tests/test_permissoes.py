@@ -174,7 +174,7 @@ def test_me_traz_os_modulos_para_a_tela_montar_o_menu(client, admin_token):
     assert (me["perfil"], me["modulos"]) == ("funcionario", ["clientes", "receitas"])  # ordem padrão do sistema
 
     me_admin = client.get("/api/auth/me", headers={"Authorization": f"Bearer {admin_token}"}).get_json()
-    assert me_admin["perfil"] == "admin" and set(me_admin["modulos"]) == {"dashboard", "clientes", "manipulacoes", "exames", "receitas"}
+    assert me_admin["perfil"] == "admin" and set(me_admin["modulos"]) == {"dashboard", "clientes", "manipulacoes", "exames", "receitas", "orcamentos"}
 
 
 def test_login_devolve_perfil_e_modulos(client, admin_token):

@@ -242,6 +242,24 @@ const MOCK_DATA = {
     },
   ],
   // Amostra FICTÍCIA (RMS e laboratórios inventados): o site de demonstração é público.
+  orcamentos: [
+    {
+      id: 1,
+      cliente_id: 2,
+      cliente_nome: 'Carlos Eduardo Santos',
+      data: '2026-12-15',
+      validade_dias: 7,
+      desconto: 5,
+      status: 'Pendente',
+      itens: [
+        { id: 11, nome: 'Hemograma COMPLETO', quantidade: 1, valor: 13 },
+        { id: 12, nome: 'Glicemia EM JEJUM', quantidade: 1, valor: 7 },
+        { id: 13, nome: 'TSH', quantidade: 1, valor: 13 },
+      ],
+      observacoes: 'Exames realizados com 8 h de jejum.',
+      criado_em: '2026-12-15T10:00:00',
+    },
+  ],
   catalogo_medicamentos: [
     ['ALPRAZOLAM 0,25 MG 30 CPRS', '9000000000011', 'LAB DEMONSTRAÇÃO A'],
     ['AMOXICILINA 500 MG CX 21 COMP.', '9000000000028', 'LAB DEMONSTRAÇÃO B'],
@@ -363,6 +381,31 @@ function normalizarUsuarioDemo(u) {
   return { cargo: null, registro_profissional: null, farmaceutico: false, ...u, perfil, modulos };
 }
 
+/** Orçamento no formato da API: subtotal, total e validade calculados a partir dos itens. */
+function normalizarOrcamentoDemo(o) {
+  const itens = (o.itens || []).map(i => ({
+    ...i,
+    quantidade: i.quantidade || 1,
+    subtotal: Math.round((i.quantidade || 1) * Number(i.valor || 0) * 100) / 100,
+  }));
+  const subtotal = somaItens(itens.map(i => ({ valor: i.subtotal })));
+  const desconto = Number(o.desconto || 0);
+  const validade = o.validade_dias || 7;
+  const [a, m, d] = String(o.data).split('-').map(Number);
+  const ate = new Date(a, m - 1, d + validade);
+  return {
+    ...o,
+    itens,
+    quantidade_itens: itens.length,
+    validade_dias: validade,
+    valido_ate: `${ate.getFullYear()}-${String(ate.getMonth() + 1).padStart(2, '0')}-${String(ate.getDate()).padStart(2, '0')}`,
+    subtotal,
+    desconto,
+    valor: Math.round((subtotal - desconto) * 100) / 100,
+    status: o.status || 'Pendente',
+  };
+}
+
 const somaItens = itens => Math.round(itens.reduce((t, i) => t + Number(i.valor || 0), 0) * 100) / 100;
 
 /** Pedido de exames no formato da API (aceita o formato antigo, de um exame por registro). */
@@ -391,6 +434,7 @@ const demo = {
     if (chave === 'usuarios') return lista.map(normalizarUsuarioDemo);
     if (chave === 'clientes') return lista.map(completarCliente);
     if (chave === 'exames') return lista.map(normalizarExameDemo);
+    if (chave === 'orcamentos') return lista.map(normalizarOrcamentoDemo);
     return lista;
   },
   gravar(chave, lista) {
@@ -444,7 +488,7 @@ async function excluirRegistro(rota, chave, id) {
   demo.remover(chave, id);
 }
 
-const DEMO_HISTORICO = ['manipulacoes', 'exames', 'receitas'];
+const DEMO_HISTORICO = ['manipulacoes', 'exames', 'receitas', 'orcamentos'];
 
 // ── Catálogo de exames (modo demonstração: mesmas regras do backend) ──
 const normalizarNome = nome => String(nome ?? '').replace(/\s+/g, ' ').trim();
@@ -613,6 +657,46 @@ function montarItensExame(itens, pedidoAtual = null) {
     return base;
   });
 }
+
+// ── Orçamentos (modo demonstração: mesmas regras do backend) ──
+const MAX_ITENS_ORCAMENTO = 40;
+const STATUS_ORCAMENTO = ['Pendente', 'Aprovado', 'Recusado'];
+
+function inteiroEntre(valor, rotulo, minimo, maximo) {
+  const n = typeof valor === 'number' || (typeof valor === 'string' && /^\d+$/.test(valor.trim())) ? Number(valor) : NaN;
+  if (!Number.isInteger(n)) throw new ApiError(`${rotulo} inválido.`, 400);
+  if (n < minimo || n > maximo) throw new ApiError(`${rotulo} deve ficar entre ${minimo} e ${maximo}.`, 400);
+  return n;
+}
+
+function montarItensOrcamento(itens) {
+  if (!Array.isArray(itens) || !itens.length) throw new ApiError('Adicione pelo menos um item ao orçamento.', 400);
+  if (itens.length > MAX_ITENS_ORCAMENTO) throw new ApiError(`Um orçamento pode ter no máximo ${MAX_ITENS_ORCAMENTO} itens.`, 400);
+  return itens.map((bruto, i) => {
+    try {
+      const nome = normalizarNome(bruto?.nome);
+      if (!nome) throw new ApiError("O campo 'Descrição' é obrigatório.", 400);
+      if (nome.length > 300) throw new ApiError('A descrição deve ter no máximo 300 caracteres.', 400);
+      return {
+        id: Date.now() + i,
+        nome,
+        quantidade: inteiroEntre(bruto.quantidade ?? 1, 'Quantidade', 1, 999),
+        valor: validarValorCatalogo(bruto.valor),
+      };
+    } catch (err) {
+      throw new ApiError(`Item ${i + 1}: ${err.message}`, 400);
+    }
+  });
+}
+
+function conferirOrcamento({ itens, desconto, status, validade_dias: validade }) {
+  if (!STATUS_ORCAMENTO.includes(status)) throw new ApiError(`Situação inválida. Use: ${STATUS_ORCAMENTO.join(', ')}.`, 400);
+  if (!Number.isInteger(validade) || validade < 1 || validade > 365) throw new ApiError('Validade deve ficar entre 1 e 365.', 400);
+  const soma = somaItens(itens.map(i => ({ valor: i.quantidade * i.valor })));
+  if (desconto > soma) throw new ApiError('O desconto não pode ser maior que a soma dos itens.', 400);
+}
+
+const descontoOrcamento = valor => (valor === null || valor === undefined || valor === '' ? 0 : validarValorCatalogo(valor));
 
 // ── Farmacêutico responsável (modo demonstração) ──
 const dadosResponsavel = u => ({ id: u.id, nome: u.nome, cargo: u.cargo || null, registro_profissional: u.registro_profissional || null });
@@ -866,6 +950,48 @@ export const api = {
     return normalizarExameDemo(novo);
   },
 
+  // --- Orçamentos ---
+  async listarOrcamentos() {
+    if (!MODO_DEMO) return (await request('/orcamentos')).itens || [];
+    return demo.ler('orcamentos');
+  },
+
+  async cadastrarOrcamento({ itens, ...dados }) {
+    if (!MODO_DEMO) return (await request('/orcamentos', { method: 'POST', body: { ...dados, itens } })).orcamento;
+    const cliente = demo.ler('clientes').find(c => String(c.id) === String(dados.cliente_id));
+    if (!cliente) throw new ApiError(`Cliente com ID ${dados.cliente_id} não encontrado.`, 400);
+    const novo = {
+      id: demo.ler('orcamentos').reduce((maior, o) => Math.max(maior, Number(o.id) || 0), 0) + 1, // número sequencial, como no banco
+      cliente_id: cliente.id,
+      cliente_nome: cliente.nome,
+      cliente_telefone: cliente.telefone || null,
+      data: dados.data || hojeLocal(),
+      validade_dias: dados.validade_dias ? Number(dados.validade_dias) : 7,
+      desconto: descontoOrcamento(dados.desconto),
+      status: dados.status || 'Pendente',
+      observacoes: textoItem(dados.observacoes, 5000, 'Observações', 0),
+      itens: montarItensOrcamento(itens),
+    };
+    conferirOrcamento(novo);
+    return normalizarOrcamentoDemo(demo.inserir('orcamentos', novo));
+  },
+
+  async atualizarOrcamento(id, dados) {
+    if (!MODO_DEMO) return atualizarRegistro('orcamentos', 'orcamentos', 'orcamento', id, dados);
+    const atual = demo.ler('orcamentos').find(o => String(o.id) === String(id));
+    if (!atual) throw new ApiError('Orçamento não encontrado.', 404);
+    const mudancas = {};
+    if (dados.itens !== undefined) mudancas.itens = montarItensOrcamento(dados.itens);
+    if (dados.data) mudancas.data = dados.data;
+    if (dados.validade_dias) mudancas.validade_dias = Number(dados.validade_dias);
+    if (dados.desconto !== undefined) mudancas.desconto = descontoOrcamento(dados.desconto);
+    if (dados.status !== undefined) mudancas.status = dados.status;
+    if (dados.observacoes !== undefined) mudancas.observacoes = textoItem(dados.observacoes, 5000, 'Observações', 0);
+    conferirOrcamento({ ...atual, ...mudancas });
+    return normalizarOrcamentoDemo(demo.atualizar('orcamentos', id, mudancas));
+  },
+  excluirOrcamento: id => excluirRegistro('orcamentos', 'orcamentos', id),
+
   // --- Receitas ---
   async listarReceitas() {
     if (!MODO_DEMO) return (await request('/receitas')).itens || [];
@@ -921,7 +1047,7 @@ export const api = {
 
   async excluirCliente(id) {
     if (MODO_DEMO && DEMO_HISTORICO.some(chave => demo.ler(chave).some(r => String(r.cliente_id) === String(id)))) {
-      throw new ApiError('Não é possível excluir este cliente pois existem manipulações, exames ou receitas vinculados.', 400);
+      throw new ApiError('Não é possível excluir este cliente pois existem manipulações, exames, receitas ou orçamentos vinculados.', 400);
     }
     return excluirRegistro('clientes', 'clientes', id);
   },

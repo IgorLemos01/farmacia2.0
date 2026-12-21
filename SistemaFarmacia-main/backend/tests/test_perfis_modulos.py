@@ -3,7 +3,7 @@ import pytest
 
 from tests.conftest import cadastrar
 
-TODOS = ["dashboard", "clientes", "manipulacoes", "exames", "receitas"]
+TODOS = ["dashboard", "clientes", "manipulacoes", "exames", "receitas", "orcamentos"]
 
 
 def _usuario(client, auth, email):
