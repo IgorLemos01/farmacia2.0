@@ -1,0 +1,15 @@
+[Unit]
+Description=API da Farmacia Couto
+After=network.target mariadb.service
+Requires=mariadb.service
+
+[Service]
+User=farmacia
+WorkingDirectory=__APP__/backend
+# 1 processo com 4 linhas: mantém o limite de tentativas de login em 5
+ExecStart=__APP__/backend/.venv/bin/gunicorn --workers 1 --threads 4 --bind 127.0.0.1:5000 run:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
